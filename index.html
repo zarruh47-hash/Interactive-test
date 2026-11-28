@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Интерактивный тренажер тестов</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --correct-bg: #dcfce7;
+            --correct-border: #22c55e;
+            --correct-text: #15803d;
+            --wrong-bg: #fee2e2;
+            --wrong-border: #ef4444;
+            --wrong-text: #b91c1c;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 820px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        h1 { margin: 0; font-size: 1.5rem; }
+
+        .stats-bar {
+            background: var(--card);
+            padding: 12px 20px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            display: flex;
+            gap: 20px;
+            font-weight: 600;
+            position: sticky;
+            top: 10px;
+            z-index: 10;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat-correct { color: var(--correct-text); }
+        .stat-wrong { color: var(--wrong-text); }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .btn:hover { background: var(--primary-hover); }
+        .btn-outline {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+        .btn-outline:hover { background: #f1f5f9; }
+
+        #import-section {
+            background: var(--card);
+            padding: 24px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            margin-bottom: 24px;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 0.9rem;
+            box-sizing: border-box;
+            margin: 8px 0 14px;
+            resize: vertical;
+        }
+
+        .hint {
+            font-size: 0.85rem;
+            color: var(--muted);
+            background: #f1f5f9;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+        }
+
+        .question-card {
+            background: var(--card);
+            padding: 20px 24px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            margin-bottom: 16px;
+        }
+
+        .question-title {
+            font-weight: 600;
+            font-size: 1.05rem;
+            margin-bottom: 14px;
+        }
+
+        .options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .option-btn {
+            text-align: left;
+            padding: 12px 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--card);
+            font-size: 0.95rem;
+            cursor: pointer;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+        }
+
+        .option-btn:disabled { cursor: default; }
+
+        .option-btn.correct {
+            background: var(--correct-bg);
+            border-color: var(--correct-border);
+            color: var(--correct-text);
+            font-weight: 600;
+        }
+
+        .option-btn.wrong {
+            background: var(--wrong-bg);
+            border-color: var(--wrong-border);
+            color: var(--wrong-text);
+        }
+
+        .feedback {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Тренажер тестов</h1>
+        <div>
+            <button class="btn btn-outline" onclick="toggleImport()">Загрузить / изменить тест</button>
+            <button class="btn btn-outline" onclick="resetQuiz()">Начать заново</button>
+        </div>
+    </header>
+
+    <div id="import-section">
+        <div class="hint">
+            Можно отмечать правильный ответ звездочкой <code>*A) ...</code> прямо в тексте <strong>или</strong> вписать ключи ответов ниже (например: <code>1-B, 2-B, 3-A</code> или столбиком).
+        </div>
+
+        <label><strong>1. Вопросы и варианты ответов:</strong></label>
+        <textarea id="raw-input" style="height: 220px;" placeholder="Вставьте сюда ваши вопросы..."></textarea>
+
+        <label><strong>2. Правильные ответы (если не отмечены звездочкой * в тексте):</strong></label>
+        <textarea id="raw-keys" style="height: 75px;" placeholder="Например: 1-B, 2-B, 3-C или 1: B; 2: B..."></textarea>
+
+        <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap;">
+            <button class="btn" onclick="parseAndStart()">Создать тест</button>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.9rem; cursor: pointer;">
+                <input type="checkbox" id="shuffle-q"> Перемешать вопросы
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.9rem; cursor: pointer;">
+                <input type="checkbox" id="shuffle-a"> Перемешать ответы
+            </label>
+        </div>
+    </div>
+
+    <div id="stats-bar" class="stats-bar hidden">
+        <span>Всего: <span id="total-count">0</span></span>
+        <span>Отвечено: <span id="answered-count">0</span></span>
+        <span class="stat-correct">Верно: <span id="correct-count">0</span></span>
+        <span class="stat-wrong">Ошибок: <span id="wrong-count">0</span></span>
+        <button class="btn btn-outline" style="margin-left: auto; padding: 4px 10px; font-size: 0.85rem;" onclick="filterErrors()">Только ошибки</button>
+    </div>
+
+    <div id="quiz-container"></div>
+</div>
+
+<script>
+    let questionsData = [];
+    let stats = { answered: 0, correct: 0, wrong: 0 };
+    let showOnlyErrors = false;
+
+    const sampleText = `1. ___ about the schedule change before the meeting?
+A) Who did know
+B) Who knew
+C) Did who know
+D) Who was knew
+
+2. Could you tell me ___ at the conference tomorrow?
+A) when does the keynote start
+B) when the keynote starts
+C) when starts the keynote
+D) when did the keynote start`;
+
+    document.getElementById('raw-input').value = sampleText;
+    document.getElementById('raw-keys').value = "1-B, 2-B";
+
+    function toggleImport() {
+        document.getElementById('import-section').classList.toggle('hidden');
+    }
+
+    function parseKeys(keysText) {
+        const map = {};
+        const matches = keysText.matchAll(/(\d+)\s*[:.\-\)]\s*([A-Za-zА-Яа-яЁё1-9])/g);
+        for (const m of matches) {
+            const qNum = parseInt(m[1], 10);
+            const ans = m[2].toUpperCase();
+            map[qNum] = ans;
+        }
+        return map;
+    }
+
+    function letterToIndex(letter, optionsCount) {
+        const alphabet = "ABCDEFGH";
+        const cyrillic = "АБВГДЕЖЗ";
+        let idx = alphabet.indexOf(letter);
+        if (idx === -1) idx = cyrillic.indexOf(letter);
+        if (idx === -1 && /^[1-9]$/.test(letter)) idx = parseInt(letter, 10) - 1;
+        return (idx >= 0 && idx < optionsCount) ? idx : -1;
+    }
+
+    function parseAndStart() {
+        const raw = document.getElementById('raw-input').value.trim();
+        const keysMap = parseKeys(document.getElementById('raw-keys').value);
+        if (!raw) return alert("Вставьте текст теста!");
+
+        const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+        const parsed = [];
+        let currentQ = null;
+
+        for (const line of lines) {
+            const qMatch = line.match(/^(\d+)[.)]\s+(.+)/);
+            const optMatch = line.match(/^(\*?)\s*([A-Da-dА-Га-г])[.)]\s*(.+)/);
+
+            if (qMatch && (!optMatch || currentQ === null)) {
+                if (currentQ && currentQ.options.length >= 2) {
+                    parsed.push(currentQ);
+                }
+                currentQ = {
+                    num: parseInt(qMatch[1], 10),
+                    question: line,
+                    options: [],
+                    correctIdx: -1,
+                    userAnswered: null
+                };
+            } else if (optMatch && currentQ) {
+                const hasStar = optMatch[1] === '*';
+                const optText = `${optMatch[2].toUpperCase()}) ${optMatch[3].trim()}`;
+                if (hasStar) {
+                    currentQ.correctIdx = currentQ.options.length;
+                }
+                currentQ.options.push(optText);
+            } else if (currentQ && currentQ.options.length === 0) {
+                currentQ.question += " " + line;
+            }
+        }
+
+        if (currentQ && currentQ.options.length >= 2) {
+            parsed.push(currentQ);
+        }
+
+        parsed.forEach((q, i) => {
+            if (q.correctIdx === -1) {
+                const keyVal = keysMap[q.num] || keysMap[i + 1];
+                if (keyVal) {
+                    q.correctIdx = letterToIndex(keyVal, q.options.length);
+                }
+            }
+        });
+
+        const validQuestions = parsed.filter(q => q.correctIdx !== -1);
+
+        if (validQuestions.length === 0) {
+            return alert("Не удалось определить правильные ответы. Укажите ключи (например, 1-B, 2-B) или поставьте * перед верным вариантом.");
+        }
+
+        if (document.getElementById('shuffle-q').checked) {
+            validQuestions.sort(() => Math.random() - 0.5);
+        }
+
+        if (document.getElementById('shuffle-a').checked) {
+            validQuestions.forEach(q => {
+                const correctText = q.options[q.correctIdx];
+                q.options.sort(() => Math.random() - 0.5);
+                q.correctIdx = q.options.indexOf(correctText);
+            });
+        }
+
+        questionsData = validQuestions;
+        document.getElementById('import-section').classList.add('hidden');
+        document.getElementById('stats-bar').classList.remove('hidden');
+        resetQuiz();
+    }
+
+    function resetQuiz() {
+        stats = { answered: 0, correct: 0, wrong: 0 };
+        showOnlyErrors = false;
+        questionsData.forEach(q => q.userAnswered = null);
+        updateStats();
+        renderQuiz();
+    }
+
+    function updateStats() {
+        document.getElementById('total-count').textContent = questionsData.length;
+        document.getElementById('answered-count').textContent = stats.answered;
+        document.getElementById('correct-count').textContent = stats.correct;
+        document.getElementById('wrong-count').textContent = stats.wrong;
+    }
+
+    function filterErrors() {
+        showOnlyErrors = !showOnlyErrors;
+        renderQuiz();
+    }
+
+    function renderQuiz() {
+        const container = document.getElementById('quiz-container');
+        container.innerHTML = '';
+
+        questionsData.forEach((q, qIndex) => {
+            if (showOnlyErrors && (q.userAnswered === null || q.userAnswered === q.correctIdx)) {
+                return;
+            }
+
+            const card = document.createElement('div');
+            card.className = 'question-card';
+
+            const title = document.createElement('div');
+            title.className = 'question-title';
+            title.textContent = q.question;
+            card.appendChild(title);
+
+            const optsDiv = document.createElement('div');
+            optsDiv.className = 'options-list';
+
+            const feedback = document.createElement('div');
+            feedback.className = 'feedback';
+
+            q.options.forEach((optText, oIndex) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = optText;
+
+                if (q.userAnswered !== null) {
+                    btn.disabled = true;
+                    if (oIndex === q.correctIdx) btn.classList.add('correct');
+                    else if (oIndex === q.userAnswered) btn.classList.add('wrong');
+                }
+
+                btn.onclick = () => handleAnswer(qIndex, oIndex);
+                optsDiv.appendChild(btn);
+            });
+
+            if (q.userAnswered !== null) {
+                if (q.userAnswered === q.correctIdx) {
+                    feedback.textContent = '✓ Правильно!';
+                    feedback.style.color = 'var(--correct-text)';
+                } else {
+                    feedback.textContent = '✕ Неправильно. Верный ответ выделен зеленым.';
+                    feedback.style.color = 'var(--wrong-text)';
+                }
+            }
+
+            card.appendChild(optsDiv);
+            card.appendChild(feedback);
+            container.appendChild(card);
+        });
+    }
+
+    function handleAnswer(qIndex, selectedIdx) {
+        const q = questionsData[qIndex];
+        if (q.userAnswered !== null) return;
+
+        q.userAnswered = selectedIdx;
+        stats.answered++;
+        if (selectedIdx === q.correctIdx) {
+            stats.correct++;
+        } else {
+            stats.wrong++;
+        }
+
+        updateStats();
+        renderQuiz();
+    }
+</script>
+
+</body>
+</html> не это
